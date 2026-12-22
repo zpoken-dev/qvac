@@ -140,15 +140,44 @@ export const modelFitProbeImageEmbedding = probeCase('image-embedding', 'image-e
 /**
  * Two measured engines assessed as one set, so their rows from two addons are
  * pooled together: a device both use is one pool, and the set reaches a verdict
- * unless one of them runs on the CPU.
+ * unless one of them runs on the CPU. It is judged against 80% of total
+ * memory, so the settings a call passes reach the answer and set what each
+ * pool has available; every other case runs on the defaults.
  */
 export const modelFitTogether: TestDefinition = {
   testId: 'model-fit-llm-and-tts',
-  params: { deps: ['llm', 'tts-chatterbox'] },
+  params: {
+    deps: ['llm', 'tts-chatterbox'],
+    check: { strategy: 'use-total-memory', memoryPercent: 80 }
+  },
   expectation: { validation: 'type', expectedType: 'string' },
   suites: ['smoke'],
   retryOnFailure: true,
   metadata: { category: 'model-fit', dependency: 'none', estimatedDurationMs: 30000 }
+}
+
+/** A percent out of range and an unknown strategy are refused before anything runs. */
+export const modelFitInvalidSettings: TestDefinition = {
+  testId: 'model-fit-invalid-settings',
+  params: {
+    dep: 'llm',
+    invalid: [{ memoryPercent: 0 }, { memoryPercent: 101 }, { strategy: 'use-all-memory' }]
+  },
+  expectation: { validation: 'type', expectedType: 'string' },
+  retryOnFailure: true,
+  metadata: { category: 'model-fit', dependency: 'none', estimatedDurationMs: 20000 }
+}
+
+/**
+ * At 1% of memory nothing fits: the assessment says so, and a load under
+ * `refuse` with the same settings is stopped before it starts. The load-time
+ * check reads the model files, so the case declares its dep to have them.
+ */
+export const modelFitRefuseLoad: TestDefinition = {
+  testId: 'model-fit-refuse-load',
+  params: { dep: 'llm', check: { memoryPercent: 1 } },
+  expectation: { validation: 'type', expectedType: 'string' },
+  metadata: { category: 'model-fit', dependency: 'llm', estimatedDurationMs: 20000 }
 }
 
 export const modelFitAssessTests = [
@@ -188,4 +217,10 @@ export const modelFitProbeTests = [
   modelFitProbeImageEmbedding
 ]
 
-export const modelFitTests = [...modelFitAssessTests, modelFitTogether, ...modelFitProbeTests]
+export const modelFitTests = [
+  ...modelFitAssessTests,
+  modelFitTogether,
+  ...modelFitProbeTests,
+  modelFitInvalidSettings,
+  modelFitRefuseLoad
+]
