@@ -5,8 +5,10 @@ import { getQvacPath } from '@/utils/qvac-paths'
 import {
   CacheDirNotAbsoluteError,
   CacheDirNotWritableError,
-  ConfigAlreadySetError
+  ConfigAlreadySetError,
+  ConfigValidationFailedError
 } from '@/errors/index'
+import { movedModelFitConfigKey } from '@/schemas/model-fit-settings'
 import type { QvacConfig, RuntimeContext, CanonicalModelType } from '@/schemas/index'
 import { getEngineLogger, setGlobalConsoleOutput, setGlobalLogLevel } from '@/logging/index'
 
@@ -40,10 +42,9 @@ const configRegistry: QvacConfig = {
   httpDownloadConcurrency: undefined,
   requireHttpChecksum: undefined,
   requireSecureTransport: undefined,
-  modelFitPolicy: undefined,
+  modelFit: undefined,
   registryDownloadMaxRetries: undefined,
   registryStreamTimeoutMs: undefined,
-  fitStubBudgetMs: undefined,
   deviceDefaults: undefined
 }
 
@@ -63,6 +64,9 @@ export function setConfig(config: QvacConfig) {
   if (configIsSet) {
     throw new ConfigAlreadySetError()
   }
+
+  const moved = movedModelFitConfigKey(config)
+  if (moved !== undefined) throw new ConfigValidationFailedError(moved)
 
   if (config.cacheDirectory !== undefined && config.cacheDirectory !== null) {
     if (!path.isAbsolute(config.cacheDirectory)) {
@@ -125,9 +129,9 @@ export function setConfig(config: QvacConfig) {
     logger.info(`Require secure transport: ${config.requireSecureTransport}`)
   }
 
-  if (config.modelFitPolicy !== undefined && config.modelFitPolicy !== null) {
-    configRegistry.modelFitPolicy = config.modelFitPolicy
-    logger.info(`Model fit policy: ${config.modelFitPolicy}`)
+  if (config.modelFit !== undefined && config.modelFit !== null) {
+    configRegistry.modelFit = Object.freeze({ ...config.modelFit })
+    logger.info(`Model fit settings: ${JSON.stringify(config.modelFit)}`)
   }
 
   if (
@@ -141,11 +145,6 @@ export function setConfig(config: QvacConfig) {
   if (config.registryStreamTimeoutMs !== undefined && config.registryStreamTimeoutMs !== null) {
     configRegistry.registryStreamTimeoutMs = config.registryStreamTimeoutMs
     logger.info(`✅ Registry stream timeout set to: ${config.registryStreamTimeoutMs}ms`)
-  }
-
-  if (config.fitStubBudgetMs !== undefined && config.fitStubBudgetMs !== null) {
-    configRegistry.fitStubBudgetMs = config.fitStubBudgetMs
-    logger.info(`✅ Fit stub budget set to: ${config.fitStubBudgetMs}ms`)
   }
 
   if (config.deviceDefaults !== undefined && config.deviceDefaults !== null) {

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type Buffer from 'bare-buffer'
 import type { TurboVecIndexProvider } from '@/plugins/turbovec-index'
 import type {
-  ModelFitModelResult,
+  EngineFitResult,
   TranscriptionFitWorkload,
   TtsFitWorkload
 } from '@/schemas/assess-model-fit'
@@ -240,7 +240,7 @@ export interface QvacPlugin<
    * host that ships one engine never resolves the others. It takes what
    * `fitRequest` built and resolves to the addon's fit result.
    */
-  assessFit?: (request: never) => Promise<ModelFitModelResult>
+  assessFit?: (request: never) => Promise<EngineFitResult>
   handlers: Record<string, PluginHandlerDefinition>
   /**
    * The capability contracts this plugin provides. Reference an entry of

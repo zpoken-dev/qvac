@@ -1,4 +1,5 @@
 import type { AddonFitDevice } from '@/model-fit/run/engine'
+import { limitBase, type FitJudging } from '@/model-fit/sum'
 import type { ModelFitPool } from '@/schemas/assess-model-fit'
 
 const BYTES_PER_MIB = 1024 * 1024
@@ -8,9 +9,35 @@ export function mib(bytes: number): string {
 }
 
 export function describePool(pool: ModelFitPool): string {
-  return pool.freeBytes === undefined
-    ? `${pool.id} ${mib(pool.usedBytes)}`
-    : `${pool.id} ${mib(pool.usedBytes)} of ${mib(pool.freeBytes)} free`
+  const figures = [
+    ...(pool.freeBytes !== undefined ? [`free ${mib(pool.freeBytes)}`] : []),
+    ...(pool.totalBytes !== undefined ? [`total ${mib(pool.totalBytes)}`] : []),
+    ...(pool.limitBytes !== undefined ? [`available ${mib(pool.limitBytes)}`] : [])
+  ]
+  const tail = figures.length > 0 ? ` (${figures.join(', ')})` : ''
+  return `${pool.id} uses ${mib(pool.usedBytes)}${tail}`
+}
+
+/** What a pool's available memory is a share of, in words. */
+function availableBasis(judging: FitJudging): string {
+  if (judging.appLimited) return 'the app may still take'
+  return judging.settings.strategy === 'use-free-memory' ? 'free' : 'total'
+}
+
+/** Why a pool is short, with the figures that set what is available. */
+export function describeOverLimit(pool: ModelFitPool, judging: FitJudging): string {
+  const base = limitBase(pool, judging)
+  const available = pool.limitBytes ?? 0
+  const share =
+    base === undefined
+      ? ''
+      : ` (${judging.settings.memoryPercent}% of the ${mib(base)} ${availableBasis(judging)})`
+  return `${pool.id} needs ${mib(pool.usedBytes)}, ${mib(pool.usedBytes - available)} more than the ${mib(available)} available${share}`
+}
+
+export function describeSettings(judging: FitJudging): string {
+  const { strategy, memoryPercent } = judging.settings
+  return `strategy ${strategy}, memoryPercent ${memoryPercent}`
 }
 
 function describeDevice(device: AddonFitDevice): string {

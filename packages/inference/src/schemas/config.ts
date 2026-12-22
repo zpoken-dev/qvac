@@ -17,7 +17,7 @@ import { ocrConfigSchema } from '@/schemas/ocr'
 import { sdcppConfigSchema } from '@/schemas/sdcpp-config'
 import { vlaConfigSchema } from '@/schemas/vla'
 import { runtimeContextSchema } from '@/schemas/runtime-context'
-import { modelFitPolicySchema } from '@/schemas/model-fit-policy'
+import { modelFitConfigSchema } from '@/schemas/model-fit-settings'
 import { CAPABILITY_ID_PATTERN } from '@/schemas/capabilities'
 import { capabilityDeadlineSchema, loadDeadlineSchema } from '@/schemas/deadlines'
 
@@ -203,14 +203,22 @@ export const qvacConfigSchema = z.object({
   requireSecureTransport: z.boolean().optional(),
 
   /**
-   * What the engine fitter's verdict does to a load.
-   * - "log" (default): the outcome is logged and reported on
-   *   `getLoadedModelInfo`, and the load proceeds whatever the verdict.
-   * - "refuse": a load the fitter projects will not fit is rejected.
-   * - "off": the probe does not run.
-   * A load overrides this for itself with `modelFitPolicy`.
+   * How `assessModelFit` and the check before each load decide whether models
+   * fit in memory.
+   * - `policy`: what happens to a load that does not fit. "log" (default)
+   *   loads it anyway and reports the answer on `getLoadedModelInfo`,
+   *   "refuse" stops it, "off" skips the check.
+   * - `strategy`: "use-free-memory" (default) measures against the memory free
+   *   right now, "use-total-memory" against all the memory the device has.
+   *   iPhone and iPad always use how much more memory the app may take.
+   * - `memoryPercent`: the share of that memory models may use, 1 to 100.
+   *   Defaults to 90.
+   * - `stubBudgetMs`: how long `assessModelFit` waits for a model's registry
+   *   description. Past it, that model's answer is `unknown`. Defaults to 40000.
+   * `loadModel` and `assessModelFit` override every key but `stubBudgetMs`
+   * for one call.
    */
-  modelFitPolicy: modelFitPolicySchema.optional(),
+  modelFit: modelFitConfigSchema.optional(),
 
   /**
    * Maximum number of retry attempts for registry (P2P) downloads on timeout.
@@ -229,15 +237,6 @@ export const qvacConfigSchema = z.object({
    * Defaults to 60000 (60 seconds).
    */
   registryStreamTimeoutMs: z.number().int().positive().optional(),
-
-  /**
-   * Budget in milliseconds for the registry fetch of a model's weightless
-   * description during `assessModelFit`. One budget covers the lookup and the
-   * whole companion set; past it that model's verdict is `unknown`. Raise this
-   * on slow or high-latency connections.
-   * Defaults to 40000 (40 seconds).
-   */
-  fitStubBudgetMs: z.number().int().positive().optional(),
 
   /**
    * Device-specific config defaults.

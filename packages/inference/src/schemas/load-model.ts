@@ -76,7 +76,7 @@ export function isBuiltInModelType(modelType: unknown): boolean {
   return typeof modelType === 'string' && builtInModelTypes.has(modelType)
 }
 import { reloadConfigRequestSchema } from './reload-config'
-import { modelFitPolicySchema, type ModelFitPolicy } from './model-fit-policy'
+import { loadModelFitSchema, type LoadModelFit } from './model-fit-settings'
 
 const MODEL_SRC_DESCRIPTION = `The model to load: a registry model constant for a built-in model, or a model source — ${MODEL_SOURCE_URI_HINT} — for HTTP, local, or P2P models.`
 
@@ -91,7 +91,7 @@ const loadModelCommonFields = {
     ),
   requireHttpChecksum: z.boolean().optional(),
   requireSecureTransport: z.boolean().optional(),
-  modelFitPolicy: modelFitPolicySchema.optional()
+  modelFit: loadModelFitSchema.optional()
 }
 
 const loadModelRequestCommonFields = {
@@ -349,7 +349,7 @@ function optionalRequestFields(data: {
   fallbackSrc?: string | undefined
   requireHttpChecksum?: boolean | undefined
   requireSecureTransport?: boolean | undefined
-  modelFitPolicy?: ModelFitPolicy | undefined
+  modelFit?: LoadModelFit | undefined
   requestId?: string | undefined
 }) {
   const sha256Checksum = modelInputChecksum(data.modelSrc)
@@ -362,7 +362,7 @@ function optionalRequestFields(data: {
     ...(data.requireSecureTransport !== undefined && {
       requireSecureTransport: data.requireSecureTransport
     }),
-    ...(data.modelFitPolicy !== undefined && { modelFitPolicy: data.modelFitPolicy }),
+    ...(data.modelFit !== undefined && { modelFit: data.modelFit }),
     ...(data.requestId !== undefined && { requestId: data.requestId })
   }
 }
@@ -765,11 +765,7 @@ const commonModelConfigSchema = z
       .describe(
         'Reject plaintext http:// and HTTPS→HTTP downgrades for every HTTP source on this call (loopback exempt); when unset, only Hugging Face transport is hardened. Overrides the engine config for this call; defaults to the config value (false).'
       ),
-    modelFitPolicy: modelFitPolicySchema
-      .optional()
-      .describe(
-        "What the engine fitter's verdict does to this load: `log` reports it and loads anyway, `refuse` rejects a load the fitter projects will not fit, `off` skips the check. Overrides the engine config for this call; defaults to the config value (`log`)."
-      )
+    modelFit: loadModelFitSchema.optional()
   })
   .extend(trackedRequestSchema.shape)
 
@@ -1072,7 +1068,7 @@ export type LoadModelDescriptorOnlyOptions = {
   modelConfig?: Record<string, unknown>
   seed?: boolean
   fallbackSrc?: string
-  modelFitPolicy?: ModelFitPolicy
+  modelFit?: LoadModelFit
   onProgress?: (progress: ModelProgressUpdate) => void
   logger?: Logger
 }
@@ -1128,7 +1124,7 @@ export type LoadModelDescriptorInferredOptions<S extends ModelDescriptor> = {
   modelConfig?: InferredConfig<S>
   seed?: boolean
   fallbackSrc?: string
-  modelFitPolicy?: ModelFitPolicy
+  modelFit?: LoadModelFit
   onProgress?: (progress: ModelProgressUpdate) => void
   logger?: Logger
 }

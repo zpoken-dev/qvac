@@ -1,10 +1,14 @@
 import { qvacConfigSchema, type QvacConfig } from '@/schemas/index'
 import { ConfigValidationFailedError } from '@/errors/index'
 import { formatZodError } from '@/utils/zod-error'
+import { movedModelFitConfigKey } from '@/schemas/model-fit-settings'
 
 export type { QvacConfig }
 
 export function validateConfig(config: unknown): QvacConfig {
+  const moved = movedModelFitConfigKey(config)
+  if (moved !== undefined) throw new ConfigValidationFailedError(moved)
+
   const result = qvacConfigSchema.safeParse(config)
 
   if (!result.success) {

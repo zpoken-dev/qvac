@@ -40,10 +40,12 @@ test('getLoadedModelInfo: unknown modelId throws ModelNotFoundError', function (
 test('getLoadedModelInfo: returns the fit check recorded at load', function (t) {
   const fitProbe: ModelFitProbe = {
     verdict: 'fits',
-    pools: [{ id: 'host', unified: true, usedBytes: 1024, freeBytes: 4096 }],
+    settings: { strategy: 'use-free-memory', memoryPercent: 90 },
+    pools: [{ id: 'host', unified: true, usedBytes: 1024, freeBytes: 4096, limitBytes: 3686 }],
     models: [
       {
         status: 'fits',
+        engineStatus: 'fits',
         devices: [{ id: 'CPU', name: 'CPU', unified: true, usedBytes: 1024, freeBytes: 4096 }],
         stats: {}
       }

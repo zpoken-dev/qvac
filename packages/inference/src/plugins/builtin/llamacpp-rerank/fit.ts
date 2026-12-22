@@ -1,5 +1,6 @@
 import type { EmbedFitRequest } from '@qvac/embed-llamacpp'
 
+import { FIT_MARGIN_BYTES } from '@/model-fit/margin'
 import type { RerankConfig } from '@/schemas/index'
 import type { FitLoad, FitRequestPlan } from '@/schemas/plugin'
 import { transformRerankConfig } from '@/plugins/builtin/llamacpp-rerank/helpers'
@@ -18,7 +19,8 @@ export function rerankFitRequest(load: FitLoad): FitRequestPlan {
   const request: EmbedFitRequest = {
     modelPath: load.modelPath,
     kind: 'rerank',
-    config: config as unknown as Record<string, string>
+    config: config as unknown as Record<string, string>,
+    marginBytes: FIT_MARGIN_BYTES
   }
   return { request }
 }

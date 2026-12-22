@@ -1,5 +1,6 @@
 import type LlmLlamacpp from '@qvac/llm-llamacpp'
 
+import { FIT_MARGIN_BYTES } from '@/model-fit/margin'
 import type { LlmConfig } from '@/schemas/index'
 import type { FitLoad, FitRequestPlan } from '@/schemas/plugin'
 import { transformLlmConfig } from '@/plugins/builtin/llamacpp-completion/transform'
@@ -37,6 +38,10 @@ export function llmFitRequest(load: FitLoad): FitRequestPlan {
   const draftModelPath = load.artifacts?.['draftModelPath']
   if (draftModelPath) config['spec_draft_model'] = draftModelPath
 
-  const request: LlmLlamacpp.FitRequest = { modelPath: load.modelPath, config }
+  const request: LlmLlamacpp.FitRequest = {
+    modelPath: load.modelPath,
+    config,
+    marginBytes: FIT_MARGIN_BYTES
+  }
   return { request }
 }

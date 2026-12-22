@@ -8,5 +8,10 @@ import { assessModelFit } from '@/model-fit/assess'
 export async function handleAssessModelFit(
   request: AssessModelFitRequest
 ): Promise<AssessModelFitResponse> {
-  return { type: 'assessModelFit', ...(await assessModelFit(request.models)) }
+  const { models, strategy, memoryPercent } = request
+  const check = {
+    ...(strategy !== undefined && { strategy }),
+    ...(memoryPercent !== undefined && { memoryPercent })
+  }
+  return { type: 'assessModelFit', ...(await assessModelFit(models, check)) }
 }
