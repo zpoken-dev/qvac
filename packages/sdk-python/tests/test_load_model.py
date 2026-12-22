@@ -207,26 +207,57 @@ async def test_load_model_threads_explicit_request_id():
     assert transport.sent["requestId"] == "req-42"
 
 
-async def test_load_model_threads_model_fit_policy():
+async def test_load_model_sends_the_model_fit_group_in_wire_keys():
     transport = FakeTransport(response=OK)
     await api.load_model(
-        transport, model_src=QWEN3_600M_INST_Q4, model_fit_policy="refuse"
+        transport,
+        model_src=QWEN3_600M_INST_Q4,
+        model_fit={
+            "policy": "refuse",
+            "strategy": "use-total-memory",
+            "memory_percent": 80,
+        },
     )
-    assert transport.sent["modelFitPolicy"] == "refuse"
+    assert transport.sent["modelFit"] == {
+        "policy": "refuse",
+        "strategy": "use-total-memory",
+        "memoryPercent": 80,
+    }
 
 
-async def test_load_model_omits_model_fit_policy_when_unset():
+async def test_load_model_sends_only_the_model_fit_keys_given():
+    transport = FakeTransport(response=OK)
+    await api.load_model(
+        transport, model_src=QWEN3_600M_INST_Q4, model_fit={"policy": "off"}
+    )
+    assert transport.sent["modelFit"] == {"policy": "off"}
+
+
+async def test_load_model_omits_model_fit_when_unset():
     transport = FakeTransport(response=OK)
     await api.load_model(transport, model_src=QWEN3_600M_INST_Q4)
-    assert "modelFitPolicy" not in transport.sent
+    assert "modelFit" not in transport.sent
 
 
-async def test_load_model_rejects_an_unknown_model_fit_policy():
+@pytest.mark.parametrize(
+    "model_fit",
+    [{"policy": "strict"}, {"memory_percent": 0}, {"memory_percent": 101}],
+)
+async def test_load_model_rejects_a_model_fit_value_out_of_range(model_fit: Any):
     transport = FakeTransport(response=OK)
-    policy: Any = "strict"
-    with pytest.raises(RequestValidationError, match="modelFitPolicy"):
+    with pytest.raises(RequestValidationError, match="modelFit"):
         await api.load_model(
-            transport, model_src=QWEN3_600M_INST_Q4, model_fit_policy=policy
+            transport, model_src=QWEN3_600M_INST_Q4, model_fit=model_fit
+        )
+    assert transport.sent is None
+
+
+async def test_load_model_rejects_an_unknown_model_fit_key():
+    transport = FakeTransport(response=OK)
+    model_fit: Any = {"memoryPercent": 50}
+    with pytest.raises(RequestValidationError, match="'memoryPercent'"):
+        await api.load_model(
+            transport, model_src=QWEN3_600M_INST_Q4, model_fit=model_fit
         )
     assert transport.sent is None
 
