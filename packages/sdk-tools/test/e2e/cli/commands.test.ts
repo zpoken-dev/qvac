@@ -62,6 +62,8 @@ describe('cli: version & help', () => {
     assert.equal(r.code, 0)
     for (const s of [
       '--set',
+      '--strategy',
+      '--memory-percent',
       '--catalog',
       '--json',
       '--config',
@@ -76,6 +78,12 @@ describe('cli: version & help', () => {
     const r = await runCli(['fit'])
     assert.equal(r.code, 1)
     assert.match(r.stderr, /Name at least one model, or pass --catalog/)
+  })
+
+  it('fit with a memory percent out of range is a usage error', async () => {
+    const r = await runCli(['fit', 'QWEN3_600M_INST_Q4', '--memory-percent', '150'])
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /--memory-percent takes a whole number from 1 to 100, not "150"/)
   })
 
   it('bundle sdk --help shows options', async () => {

@@ -1,8 +1,9 @@
 import { close } from '@qvac/sdk'
+import { modelFitMemoryPercentSchema, modelFitStrategySchema } from '@qvac/sdk/schemas'
 import { findConfigFile, loadConfig } from '@/config'
 import { parseServeConfig } from '@/serve/core/config'
 import type { ServeConfig } from '@/serve/core/config/types'
-import { assessNamedModels, fitModelType } from '@/serve/core/fit'
+import { assessNamedModels, fitModelType, type FitCheck } from '@/serve/core/fit'
 import { assessCatalog, catalogModels } from '@/fit/catalog'
 import { formatCatalog, formatFit } from '@/fit/format'
 import { parseSettings, settingsFor, type FitSettings } from '@/fit/settings'
@@ -12,6 +13,8 @@ export interface FitOptions {
   config?: string | undefined
   models: string[]
   set: string[]
+  strategy?: string | undefined
+  memoryPercent?: string | undefined
   json?: boolean | undefined
   catalog?: boolean | undefined
 }
@@ -26,13 +29,45 @@ export class FitUsageError extends Error {
   }
 }
 
+function choice(flag: string, value: string, options: readonly string[]): never {
+  throw new FitUsageError(
+    `${flag} takes ${options.map((option) => `"${option}"`).join(' or ')}, not "${value}".`
+  )
+}
+
+/**
+ * The fit settings the flags name. A flag not given is left out, so the SDK
+ * config and the defaults decide it.
+ *
+ * @throws {FitUsageError} When a flag holds a value the SDK does not take.
+ */
+export function parseCheck(options: FitOptions): FitCheck {
+  const check: FitCheck = {}
+  if (options.strategy !== undefined) {
+    const parsed = modelFitStrategySchema.safeParse(options.strategy)
+    if (!parsed.success) choice('--strategy', options.strategy, modelFitStrategySchema.options)
+    check.strategy = parsed.data
+  }
+  if (options.memoryPercent !== undefined) {
+    const parsed = modelFitMemoryPercentSchema.safeParse(Number(options.memoryPercent))
+    if (!parsed.success) {
+      throw new FitUsageError(
+        `--memory-percent takes a whole number from 1 to 100, not "${options.memoryPercent}".`
+      )
+    }
+    check.memoryPercent = parsed.data
+  }
+  return check
+}
+
 /**
  * Runs `qvac-sdk fit`: judges the named models loaded together, or with
  * `catalog`, every SDK model constant on its own. Prints the answer and
  * returns the exit code. The SDK worker is closed before it returns.
  *
- * @throws {FitUsageError} When the arguments name no model, or `--set` names a
- *   model that is not being assessed.
+ * @throws {FitUsageError} When the arguments name no model, `--set` names a
+ *   model that is not being assessed, or a setting flag holds a value the SDK
+ *   does not take.
  */
 export async function runFit(options: FitOptions): Promise<number> {
   if (options.catalog === true && options.models.length > 0) {
@@ -42,6 +77,7 @@ export async function runFit(options: FitOptions): Promise<number> {
     throw new FitUsageError('Name at least one model, or pass --catalog.')
   }
 
+  const check = parseCheck(options)
   const settings = parseSettings(options.set)
   const serveConfig =
     options.catalog === true ? parseServeConfig({}, {}) : await loadServeConfig(options)
@@ -57,8 +93,8 @@ export async function runFit(options: FitOptions): Promise<number> {
 
   try {
     return options.catalog === true
-      ? await printCatalog(settings, options.json === true)
-      : await printFit(serveConfig, settings, options)
+      ? await printCatalog(settings, check, options.json === true)
+      : await printFit(serveConfig, settings, check, options)
   } finally {
     await close()
   }
@@ -67,6 +103,7 @@ export async function runFit(options: FitOptions): Promise<number> {
 async function printFit(
   serveConfig: ServeConfig,
   settings: FitSettings,
+  check: FitCheck,
   options: FitOptions
 ): Promise<number> {
   const result = await assessNamedModels(
@@ -74,18 +111,23 @@ async function printFit(
     options.models.map((model) => ({
       model,
       modelConfig: settingsFor(settings, model, fitModelType(serveConfig, model))
-    }))
+    })),
+    check
   )
   console.log(options.json === true ? JSON.stringify(result, null, 2) : formatFit(result))
   return FIT_EXIT_CODES[result.verdict]
 }
 
-async function printCatalog(settings: FitSettings, json: boolean): Promise<number> {
+async function printCatalog(
+  settings: FitSettings,
+  check: FitCheck,
+  json: boolean
+): Promise<number> {
   const progress = process.stderr.isTTY
     ? (done: number, total: number, model: string) =>
         process.stderr.write(`\r\x1b[K[${done}/${total}] ${model}`)
     : undefined
-  const report = await assessCatalog(settings, progress)
+  const report = await assessCatalog(settings, progress, assessNamedModels, check)
   if (progress !== undefined) process.stderr.write('\r\x1b[K')
   console.log(json ? JSON.stringify(report, null, 2) : formatCatalog(report))
   return FIT_EXIT_CODES.fits

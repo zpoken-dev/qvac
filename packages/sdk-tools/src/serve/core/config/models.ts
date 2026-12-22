@@ -1,5 +1,5 @@
 import { getModelByPath, type ModelConstant } from '@qvac/sdk'
-import { modelFitPolicySchema, type ModelFitPolicy } from '@qvac/sdk/schemas'
+import { loadModelFitSchema, type LoadModelFit } from '@qvac/sdk/schemas'
 import type { ResolvedModelEntry, ServeConfig } from '@/serve/core/config/types'
 import { SDCPP_VIDEO_TYPE, resolveSdcppVideoAlias } from '@/serve/core/config/aliases/sdcpp-video'
 import { endpointCategoryFor } from '@/serve/core/config/endpoint-category'
@@ -11,7 +11,7 @@ export interface ConstantModelEntry {
   type?: string
   default?: boolean
   preload?: boolean
-  modelFitPolicy?: string
+  modelFit?: unknown
   fallbackSrc?: string
   config?: Record<string, unknown>
 }
@@ -21,7 +21,7 @@ export interface ExplicitModelEntry {
   type: string
   default?: boolean
   preload?: boolean
-  modelFitPolicy?: string
+  modelFit?: unknown
   fallbackSrc?: string
   config?: Record<string, unknown>
 }
@@ -146,7 +146,7 @@ export function resolveModelConstant(alias: string, entry: ConstantModelEntry): 
     endpointCategory: resolved.endpointCategory,
     isDefault: entry.default === true,
     preload: entry.preload !== false,
-    ...modelFitPolicyOf(alias, entry.modelFitPolicy),
+    ...modelFitOf(alias, entry),
     ...fallbackSrcOf(alias, entry.fallbackSrc, model),
     config: resolveModelConfig(alias, resolved.config)
   }
@@ -179,26 +179,31 @@ function parseExplicitEntry(alias: string, entry: ExplicitModelEntry): ResolvedM
     endpointCategory: resolved.endpointCategory,
     isDefault: entry.default === true,
     preload: entry.preload === true,
-    ...modelFitPolicyOf(alias, entry.modelFitPolicy),
+    ...modelFitOf(alias, entry),
     ...fallbackSrcOf(alias, entry.fallbackSrc, modelSrc),
     config: resolveModelConfig(alias, resolved.config)
   }
 }
 
-function modelFitPolicyOf(
+function modelFitOf(
   alias: string,
-  value: string | undefined
-): { modelFitPolicy?: ModelFitPolicy } {
-  if (value === undefined) return {}
-  const parsed = modelFitPolicySchema.safeParse(value)
-  if (!parsed.success) {
+  entry: ConstantModelEntry | ExplicitModelEntry
+): { modelFit?: LoadModelFit } {
+  if ('modelFitPolicy' in entry) {
     throw new Error(
-      `serve.models.${alias}.modelFitPolicy: expected one of ${modelFitPolicySchema.options
-        .map((option) => `"${option}"`)
-        .join(', ')}, got "${value}"`
+      `serve.models.${alias}.modelFitPolicy is now serve.models.${alias}.modelFit.policy`
     )
   }
-  return { modelFitPolicy: parsed.data }
+  if (entry.modelFit === undefined) return {}
+  const parsed = loadModelFitSchema.safeParse(entry.modelFit)
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((issue) => {
+      const at = issue.path.length > 0 ? `.${issue.path.join('.')}` : ''
+      return `serve.models.${alias}.modelFit${at}: ${issue.message}`
+    })
+    throw new Error(problems.join('; '))
+  }
+  return { modelFit: parsed.data }
 }
 
 function fallbackSrcOf(

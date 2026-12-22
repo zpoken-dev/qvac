@@ -374,28 +374,48 @@ describe('parseServeConfig nested companions', () => {
     assert.equal(cfg.models.get('eager')!.preload, true)
   })
 
-  it('carries a per-alias modelFitPolicy on both entry shapes', () => {
+  it('carries a per-alias modelFit on both entry shapes', () => {
     const cfg = parseServeConfig(
       {
         serve: {
           models: {
-            constant: { model: 'WHISPER_EN_TINY_Q8_0', modelFitPolicy: 'refuse' },
-            explicit: { src: 'placeholder', type: 'sdcpp-video', modelFitPolicy: 'off' },
+            constant: {
+              model: 'WHISPER_EN_TINY_Q8_0',
+              modelFit: { policy: 'refuse', memoryPercent: 80 }
+            },
+            explicit: { src: 'placeholder', type: 'sdcpp-video', modelFit: { policy: 'off' } },
             unset: { model: 'WHISPER_EN_TINY_Q8_0' }
           }
         }
       },
       {}
     )
-    assert.equal(cfg.models.get('constant')!.modelFitPolicy, 'refuse')
-    assert.equal(cfg.models.get('explicit')!.modelFitPolicy, 'off')
-    assert.equal('modelFitPolicy' in cfg.models.get('unset')!, false)
+    assert.deepEqual(cfg.models.get('constant')!.modelFit, { policy: 'refuse', memoryPercent: 80 })
+    assert.deepEqual(cfg.models.get('explicit')!.modelFit, { policy: 'off' })
+    assert.equal('modelFit' in cfg.models.get('unset')!, false)
   })
 
-  it('rejects a modelFitPolicy that is not one of the policies', () => {
+  it('rejects a modelFit value the SDK does not take, naming the key', () => {
     assert.throws(
-      () => resolveModelConstant('a', { model: 'WHISPER_EN_TINY_Q8_0', modelFitPolicy: 'warn' }),
-      /serve\.models\.a\.modelFitPolicy: expected one of "log", "refuse", "off", got "warn"/
+      () =>
+        resolveModelConstant('a', { model: 'WHISPER_EN_TINY_Q8_0', modelFit: { policy: 'warn' } }),
+      /serve\.models\.a\.modelFit\.policy: /
+    )
+    assert.throws(
+      () =>
+        resolveModelConstant('a', { model: 'WHISPER_EN_TINY_Q8_0', modelFit: { stubBudgetMs: 1 } }),
+      /serve\.models\.a\.modelFit: /
+    )
+  })
+
+  it('names the new key for an alias that still sets modelFitPolicy', () => {
+    assert.throws(
+      () =>
+        resolveModelConstant('a', {
+          model: 'WHISPER_EN_TINY_Q8_0',
+          modelFitPolicy: 'refuse'
+        } as never),
+      /serve\.models\.a\.modelFitPolicy is now serve\.models\.a\.modelFit\.policy/
     )
   })
 
