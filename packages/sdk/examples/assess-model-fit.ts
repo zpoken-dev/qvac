@@ -5,8 +5,11 @@
  *
  * Each model gets its own verdict and the memory it takes on each device, and
  * the set gets one verdict for all of them loaded together, with what it takes
- * from each memory pool. `unknown` is a valid answer: show it as "can't say",
- * never as "no".
+ * from each memory pool and the memory available there. `unknown` is a valid
+ * answer: show it as "can't say", never as "no".
+ *
+ * `strategy` and `memoryPercent` set how fit is judged. Left out, they come
+ * from the config's `modelFit` group, then the defaults.
  */
 
 import {
@@ -46,9 +49,13 @@ try {
       modelSrc: model,
       modelType: 'llamacpp-completion' as const,
       modelConfig: { ctxSize: CONTEXT_TOKENS }
-    }))
+    })),
+    strategy: 'use-total-memory',
+    memoryPercent: 80
   })
 
+  const { strategy, memoryPercent } = result.settings
+  console.log(`▸ Judged with ${strategy}, up to ${memoryPercent}%`)
   console.log(`▸ At ${CONTEXT_TOKENS} tokens of context, each model alone`)
   for (const [index, model] of result.models.entries()) {
     const candidate = CANDIDATES[index]!
@@ -61,8 +68,9 @@ try {
 
   console.log(`\n▸ All five loaded together: ${result.verdict}`)
   for (const pool of result.pools) {
-    const free = pool.freeBytes === undefined ? 'no free figure' : `of ${gib(pool.freeBytes)} free`
-    console.log(`  ${pool.id.padEnd(14)} ${gib(pool.usedBytes).padStart(10)} ${free}`)
+    const available =
+      pool.limitBytes === undefined ? 'available unknown' : `${gib(pool.limitBytes)} available`
+    console.log(`  ${pool.id.padEnd(14)} needs ${gib(pool.usedBytes).padStart(10)}, ${available}`)
   }
   process.exit(0)
 } catch (error) {

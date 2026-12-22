@@ -1,10 +1,13 @@
-import { qvacConfigSchema, type QvacConfig } from '@qvac/inference/surface'
+import { movedModelFitConfigKey, qvacConfigSchema, type QvacConfig } from '@qvac/inference/surface'
 import { ConfigValidationFailedError } from '@/utils/errors-client'
 import { formatZodError } from '@/utils/zod-error'
 
 export type { QvacConfig }
 
 export function validateConfig(config: unknown): QvacConfig {
+  const moved = movedModelFitConfigKey(config)
+  if (moved !== undefined) throw new ConfigValidationFailedError(moved)
+
   const result = qvacConfigSchema.safeParse(config)
 
   if (!result.success) {
